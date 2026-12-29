@@ -1,0 +1,6 @@
+[
+  { "name": "1-groove-ride.jpg", "query": "?shot=groove&seed=9" },
+  { "name": "2-take-out.jpg", "query": "?shot=takeout&seed=2" },
+  { "name": "3-sweeping.jpg", "query": "?shot=sweep&seed=20" },
+  { "name": "4-memory-map.jpg", "query": "?shot=final&seed=9" }
+]
