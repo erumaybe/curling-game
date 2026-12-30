@@ -334,12 +334,13 @@ function grooveStrokes(style, depth, team) {
   const tint = colorParts(TEAM_COLORS[team].main);
   if (style === 'ice') {
     // A channel lit from above: worn shoulders, a dark upper wall, a blue floor, a bright lower lip.
+    // The valley is wide and the contrast is strong on purpose — the grooves are the game's identity.
     return [
-      [0.74 + depth * 0.2, `rgba(24,84,126,${0.07 + depth * 0.2})`, 0],
-      [0.17, `rgba(255,255,255,${0.6 + depth * 0.4})`, 0.25],
-      [0.4, `rgba(86,158,198,${0.38 + depth * 0.5})`, 0],
-      [0.15, `rgba(8,44,78,${0.34 + depth * 0.62})`, -0.17],
-      [0.1, `rgba(${tint},${0.45 + depth * 0.55})`, 0.03],
+      [0.92 + depth * 0.25, `rgba(24,84,126,${0.1 + depth * 0.28})`, 0],
+      [0.2, `rgba(255,255,255,${0.72 + depth * 0.28})`, 0.28],
+      [0.52, `rgba(86,158,198,${0.46 + depth * 0.54})`, 0],
+      [0.18, `rgba(8,44,78,${0.44 + depth * 0.56})`, -0.2],
+      [0.13, `rgba(${tint},${0.55 + depth * 0.45})`, 0.03],
     ];
   }
   if (style === 'strip') return [[0.36, `rgba(40,96,134,${0.18 + depth * 0.5})`, 0], [0.16, `rgba(${tint},${0.3 + depth * 0.6})`, 0]];
@@ -652,7 +653,7 @@ function drawRiddenGroove(c, match) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  for (const [width, color] of [[15, 'rgba(0,184,230,0.28)'], [5, 'rgba(0,214,255,0.95)']]) {
+  for (const [width, color] of [[20, 'rgba(0,184,230,0.34)'], [7, 'rgba(0,214,255,0.95)']]) {
     c.lineWidth = width;
     c.strokeStyle = color;
     c.beginPath();
@@ -666,6 +667,55 @@ function drawRiddenGroove(c, match) {
   }
   c.restore();
 
+}
+
+function drawRideCallout(c, match) {
+  const stone = match.delivered;
+  if (match.phase !== 'slide' || !stone || !stone.rideId) return;
+  const groove = grooveById(match.grooves, stone.rideId);
+  if (!groove || !groove.number) return;
+  const x = VIEW.rink.x + VIEW.rink.w / 2;
+  const y = VIEW.rink.y + VIEW.rink.h / 2 - 30;
+  c.save();
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = 'bold 40px "Trebuchet MS", sans-serif';
+  const text = 'GROOVE RIDE!';
+  const w = c.measureText(text).width + 64;
+  c.fillStyle = 'rgba(8,34,50,0.92)';
+  roundedBox(c, x - w / 2, y - 34, w, 68, 12);
+  c.fill();
+  c.strokeStyle = '#ffd65c';
+  c.lineWidth = 3;
+  c.stroke();
+  c.fillStyle = '#ffd65c';
+  c.fillText(text, x, y - 8);
+  c.font = '16px "Trebuchet MS", sans-serif';
+  c.fillStyle = '#ffffff';
+  c.fillText(`groove ${groove.number} · ${Math.round(stone.rideFeet)} ft ridden`, x, y + 18);
+  c.restore();
+}
+
+// The groove a Ride is aimed at, picked out in gold while the player aims.
+function drawRideGrooveHighlight(c, groove) {
+  if (!groove) return;
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.setLineDash([14, 10]);
+  for (const [width, color] of [[16, 'rgba(255,214,92,0.3)'], [5, 'rgba(255,214,92,0.95)']]) {
+    c.lineWidth = width;
+    c.strokeStyle = color;
+    c.beginPath();
+    for (const point of groove.points) {
+      if (point.depth <= 0) continue;
+      const at = rinkToScreen(point.x, point.y);
+      if (point.previous && point.previous.depth > 0) c.lineTo(at.x, at.y);
+      else c.moveTo(at.x, at.y);
+    }
+    c.stroke();
+  }
+  c.restore();
 }
 
 function drawRideLabel(c, match) {
@@ -981,7 +1031,10 @@ function drawRink(c, match, sweepLines) {
   drawNearSeats(c, rink.x - seatsFrom, rink.y + rink.h / 2, seatsFrom - 20, seatsFrom + rink.w / zoom + 20, rink.h / 2 / zoom + 14);
   drawSwirl(c);
   drawConfetti(c);
-  if (zoom > 0.6) drawRideLabel(c, match);
+  if (zoom > 0.6) {
+    drawRideLabel(c, match);
+    drawRideCallout(c, match);
+  }
   c.restore();
   c.drawImage(layers.grade, rink.x, rink.y, rink.w, rink.h);
   drawChant(c, chantSpots(zoom));

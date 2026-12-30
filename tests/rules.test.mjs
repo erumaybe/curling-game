@@ -121,6 +121,96 @@ test('groove steering: the same shot curves more, and runs farther, inside a cur
   assert.ok(rider.rideFeet > 50);
 });
 
+test('groove ride: a stone that catches follows the groove centreline', () => {
+  const carving = { angle: 0, reach: 124, curl: 1 };
+  const match = createMatch(1);
+  slide(match, carving);
+  for (let i = 0; i < 3; i++) {
+    match.stones = [];
+    slide(match, carving, true);
+  }
+  match.stones = [];
+  const groove = match.grooves.grooves[0];
+  throwStone(match, { angle: 0, reach: 116, curl: 0 });
+  const stone = match.delivered;
+  const deviations = [];
+  while (match.phase === 'slide') {
+    stepMatch(match, false);
+    if (stone.rideId) {
+      let best = null;
+      for (const point of groove.points) {
+        if (!best || Math.abs(point.x - stone.x) < Math.abs(best.x - stone.x)) best = point;
+      }
+      deviations.push(Math.abs(stone.y - best.y));
+    }
+  }
+  const mean = deviations.reduce((sum, value) => sum + value, 0) / deviations.length;
+  const max = Math.max(...deviations);
+  console.log(`  rode ${stone.rideFeet.toFixed(0)} ft, mean ${mean.toFixed(2)} ft off the centreline, max ${max.toFixed(2)} ft over ${deviations.length} ticks`);
+  assert.ok(stone.rideFeet > 50);
+  assert.ok(mean < 0.6, 'stays on the centreline');
+  assert.ok(max < 1.0);
+});
+
+test('groove ride: a stone facing across a groove does not catch it', () => {
+  const match = createMatch(1);
+  slide(match, { angle: 0, reach: 124, curl: 1 });
+  const groove = match.grooves.grooves[0];
+  const point = groove.points.find((p) => p.x > 80);
+  const stone = createStone('red', point.x, point.y);
+  const contact = {};
+  // Sliding across the groove, not along it.
+  assert.equal(findGrooveUnderStone(match.grooves, stone, Math.cos(1.2), Math.sin(1.2), contact), false);
+  // Facing along the groove catches it.
+  assert.equal(findGrooveUnderStone(match.grooves, stone, point.dirX, point.dirY, contact), true);
+  assert.equal(contact.point.groove, groove);
+});
+
+test('carve: a carving stone cuts a measurably deeper groove than a normal slide', () => {
+  const depthOf = (carving) => {
+    const match = createMatch(1);
+    const intent = carving ? { strategy: 'carve', spot: { x: 126, y: 0 } } : { strategy: 'draw', spot: { x: 124, y: 0 } };
+    throwStone(match, { angle: 0, reach: carving ? GROOVE.carveReach : 124, curl: 1 }, 0, intent);
+    while (match.phase === 'slide') stepMatch(match, false);
+    return averageGrooveDepth(match.grooves.grooves[0]);
+  };
+  const normal = depthOf(false);
+  const carved = depthOf(true);
+  console.log(`  normal slide groove depth ${normal.toFixed(3)}, carve depth ${carved.toFixed(3)}`);
+  assert.ok(carved > normal * 1.5, 'a carve cuts deeper');
+  assert.ok(carved >= 0.5, 'deep enough to hold a stone');
+});
+
+test('carve: the carving stone cannot score, a draw on the same line can', () => {
+  const match = createMatch(1);
+  throwStone(match, { angle: 0, reach: GROOVE.carveReach, curl: 0, carve: true }, 0, { strategy: 'carve', spot: { x: 126, y: 0 } });
+  const carver = match.delivered;
+  while (match.phase === 'slide') stepMatch(match, false);
+  const drawn = slide(createMatch(1), { angle: 0, reach: 126, curl: 0 });
+  console.log(`  carve ended inPlay=${carver.inPlay} x=${carver.x.toFixed(1)}; draw ended inPlay=${drawn.inPlay} x=${drawn.x.toFixed(1)}`);
+  assert.equal(isInHouse(carver), false);
+  assert.equal(isInHouse(drawn), true);
+});
+
+test('groove ride: catching a groove fires a ride event for the callout and the crowd', () => {
+  const carving = { angle: 0, reach: 124, curl: 1 };
+  const match = createMatch(1);
+  slide(match, carving);
+  for (let i = 0; i < 3; i++) {
+    match.stones = [];
+    slide(match, carving, true);
+  }
+  match.stones = [];
+  match.events.length = 0;
+  throwStone(match, { angle: 0, reach: 116, curl: 0 });
+  const stone = match.delivered;
+  while (match.phase === 'slide') stepMatch(match, false);
+  const ride = match.events.find((event) => event.type === 'ride');
+  console.log(`  rode ${stone.rideFeet.toFixed(0)} ft, ride event: ${ride ? `groove ${ride.groove} at x=${ride.x.toFixed(1)}` : 'none'}`);
+  assert.ok(stone.rideFeet >= GROOVE.countedRide);
+  assert.ok(ride, 'a ride event fired when the stone caught the groove');
+});
+
 test('sweeping: farther and straighter on clean ice', () => {
   const shot = { angle: 0, reach: 116, curl: 1 };
   const left = slide(createMatch(1), shot, false);

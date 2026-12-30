@@ -98,7 +98,7 @@ async function checkControls() {
   await ready();
   await click(200, 300);
   check('a click without a drag does not throw', await page.read("game.match.phase === 'aim' && game.release === null"));
-  await click(1212, 494);
+  await click(1198, 524);
   check('the In-turn button works', await page.read('input.aim.curl === 1'));
   await page.mouse('mousePressed', 37, 646);
   for (let i = 1; i <= 12; i++) await page.mouse('mouseMoved', 37 + i * 52, 646 - i * 26);
@@ -116,6 +116,19 @@ async function checkControls() {
   await tap('Enter', 'Enter');
   await page.waitFor("game.match.phase === 'slide'", 5000);
   check('missing the green costs accuracy', await page.read('game.match.delivered.shot.accuracy <= 3'), `accuracy ${await page.read('game.match.delivered.shot.accuracy')}`);
+
+  // Carve is always on the panel: cut a channel, then ride it on the next turn.
+  await ready();
+  await click(1198, 441);
+  check('Carve is always on the panel, at peel weight', await page.read("game.strategy === 'carve' && game.plan.byStrategy.carve.shot.reach === 205"), await page.read('`plan reach ${game.plan.byStrategy.carve.shot.reach}`'));
+  await tap('Enter', 'Enter');
+  await letGoOnGreen(() => tap(' ', 'Space'));
+  await page.waitFor("game.match.phase === 'slide'", 5000);
+  check('a carve throw cuts a channel and runs through the house', await page.read('game.match.delivered.carveDeep'), await page.read('`x=${Math.round(game.match.delivered.x)}`'));
+  await ready();
+  check('a ride is offered once the channel is cut', await page.read('game.plan.byStrategy.ride !== undefined'));
+  await click(1084, 441);
+  check('one click picks the ride', await page.read("game.strategy === 'ride'"));
 }
 
 async function throwUntil(done, ms) {

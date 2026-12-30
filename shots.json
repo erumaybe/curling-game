@@ -1,6 +1,1 @@
-[
-  { "name": "1-groove-ride.jpg", "query": "?shot=groove&seed=8&home=aurora&away=highland" },
-  { "name": "2-take-out.jpg", "query": "?shot=takeout&seed=4&home=han&away=maple" },
-  { "name": "3-team-select.jpg", "query": "?shot=teams&home=maple&away=sakura" },
-  { "name": "4-call-the-shot.jpg", "query": "?shot=call&seed=16&home=maple&away=han" }
-]
+[{"name":"1-groove-ride.jpg","query":"?shot=groove&seed=4&home=aurora&away=highland"},{"name":"2-carve-lineup.jpg","query":"?shot=carve&seed=3&home=aurora&away=maple"},{"name":"3-call-the-shot.jpg","query":"?shot=call&seed=16&home=maple&away=han"},{"name":"4-groove-report.jpg","query":"?shot=final&seed=5&home=aurora&away=sakura"}]

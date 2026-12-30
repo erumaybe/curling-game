@@ -167,6 +167,8 @@ function beginRelease() {
   if (!canAim()) return;
   const profile = humanProfile();
   const shot = limitShot(aimToShot(input.aim), profile);
+  // A carve is thrown at peel weight whatever the aim drag says — the weight IS the cost.
+  if (game.strategy === 'carve') Object.assign(shot, { reach: GROOVE.carveReach, carve: true });
   game.release = { time: 0, profile, shot, intent: readIntent(game.match, game.human, game.strategy, shot) };
 }
 
@@ -251,7 +253,7 @@ function pressKey(key) {
   const digit = '1234567890'.indexOf(key);
   if (digit < 0 || key.length !== 1) return;
   if (digit < 4) pickThrowerByHand(digit);
-  else pickStrategy(STRATEGIES[digit - 4].id);
+  else if (digit - 4 < STRATEGIES.length) pickStrategy(STRATEGIES[digit - 4].id);
 }
 
 // ---- one frame of the match ----
@@ -307,7 +309,7 @@ function slideForward(dt) {
     game.leftover -= TICK;
     stepMatch(match, chooseSweeping());
   }
-  for (const event of match.events) playStoneHit(event.force);
+  for (const event of match.events) if (event.type === 'hit') playStoneHit(event.force);
   match.events.length = 0;
   watchSlide(match);
   shaveIce(match, dt);
@@ -402,7 +404,9 @@ function updateAimLine() {
   const profile = humanProfile();
   const cleared = { stones: [], grooves: match.grooves };
   const path = [];
-  forecastThrow(cleared, game.human, misreadShot(match, game.human, limitShot(aimToShot(aim), profile)), path);
+  const aimed = limitShot(aimToShot(aim), profile);
+  if (game.strategy === 'carve') Object.assign(aimed, { reach: GROOVE.carveReach, carve: true });
+  forecastThrow(cleared, game.human, misreadShot(match, game.human, aimed), path);
   const contact = cutPathAtFirstStone(path, match.stones);
   const spread = { along: 0.3 + profile.reachError * 0.6, across: 0.3 + profile.angleError * SHEET.teeX * 0.6 };
   game.aimLine = { path, contact, spread };
@@ -513,6 +517,10 @@ function drawAimingOnIce(c, aiming) {
   c.rect(VIEW.rink.x, VIEW.rink.y, VIEW.rink.w, VIEW.rink.h);
   c.clip();
   if (aiming) {
+    // A Ride aims at a groove mouth, so the groove itself lights up in gold.
+    if (game.strategy === 'ride' && game.plan && game.plan.byStrategy.ride && game.plan.byStrategy.ride.groove) {
+      drawRideGrooveHighlight(c, game.plan.byStrategy.ride.groove);
+    }
     drawHitWeights(c, input.maxReach);
     drawAim(c, input.aim, game.aimLine, TEAM_COLORS[game.human].light, rinkToScreen, 14);
   } else if (match.phase === 'aim' && game.call) {
@@ -627,6 +635,11 @@ function openShot(shot) {
   if (shot.name === 'call') {
     beginHumanTurn();
     thinkFor(60000, takeAdvice);
+    updateAimLine();
+  } else if (shot.name === 'carve') {
+    beginHumanTurn();
+    thinkFor(60000, takeAdvice);
+    pickStrategy('carve');
     updateAimLine();
   } else {
     game.botThrowsForHuman = true;

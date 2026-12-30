@@ -16,7 +16,7 @@ function playOne({ seed, home, away }) {
     const threw = sides.red.shooting.map((record) => record.throws).join('/');
     return {
       winner: match.winner, shooting: [teamShooting(sides.red), teamShooting(sides.yellow)],
-      line: `seed ${seed} ${home} v ${away}: ${match.winner === 'red' ? 'WON ' : match.winner === 'tie' ? 'TIED' : 'lost'} ${totalScore(match, 'red')}-${totalScore(match, 'yellow')} [${ends}] shooting ${teamShooting(sides.red)}%-${teamShooting(sides.yellow)}%, fires ${sides.red.fires}-${sides.yellow.fires}, throwers ${threw}, rides ${stats.rides.red}+${stats.rides.yellow}, grooves ${countCarvedGrooves(match.grooves)}, hogged ${stats.hogged}, ${seconds}s`,
+      line: `seed ${seed} ${home} v ${away}: ${match.winner === 'red' ? 'WON ' : match.winner === 'tie' ? 'TIED' : 'lost'} ${totalScore(match, 'red')}-${totalScore(match, 'yellow')} [${ends}] shooting ${teamShooting(sides.red)}%-${teamShooting(sides.yellow)}%, fires ${sides.red.fires}-${sides.yellow.fires}, throwers ${threw}, rides ${stats.rides.red}+${stats.rides.yellow}, carves ${stats.carves.red}+${stats.carves.yellow}, grooves ${countCarvedGrooves(match.grooves)}, hogged ${stats.hogged}, ${seconds}s`,
     };
   } catch (error) {
     return { winner: null, line: `seed ${seed} ${home} v ${away}: FAILED ${error.stack}` };

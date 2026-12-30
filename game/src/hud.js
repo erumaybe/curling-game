@@ -173,8 +173,8 @@ function drawPanel(c, match, view) {
   const x = panel.x + 14;
   if (view.humanTurn) drawCallPanel(c, match, x, view);
   else drawWatchPanel(c, match, x, view);
-  drawSmallButton(c, 'fast', 'Fast (F)', x, 680, 107, 28, view.fast);
-  drawSmallButton(c, 'mute', sound.muted ? 'Muted (M)' : 'Sound (M)', x + 115, 680, 107, 28, false);
+  drawSmallButton(c, 'fast', 'Fast (F)', x, 688, 107, 28, view.fast);
+  drawSmallButton(c, 'mute', sound.muted ? 'Muted (M)' : 'Sound (M)', x + 115, 688, 107, 28, false);
 }
 
 function drawPanelHeading(c, side, text, x) {
@@ -187,13 +187,13 @@ function drawCallPanel(c, match, x, view) {
   drawPanelHeading(c, side, 'CALL THE SHOT', x);
   drawThrowerPicker(c, match, side, x, 146, view);
   drawStrategyPicker(c, x, 304, view);
-  drawSkipsCall(c, side, x, 432, view);
-  drawCurlButtons(c, x, 478, view.curl);
-  drawWeightBar(c, x, 520, view, true);
-  drawBigButton(c, 'throw', view.releasing ? 'LET GO!' : 'THROW ROCK (Enter)', x, 579, 222, 33, 17);
-  drawHeatMeter(c, side, x, 624);
-  write(c, 'Or drag on the ice and let go. 1-4 thrower,', x, 655, 11.5, '#a9cad6', { fit: 222 });
-  write(c, '5-0 strategy, arrows fine-tune the aim.', x, 669, 11.5, '#a9cad6', { fit: 222 });
+  drawSkipsCall(c, side, x, 466, view);
+  drawCurlButtons(c, x, 508, view.curl);
+  drawWeightBar(c, x, 546, view, true);
+  drawBigButton(c, 'throw', view.releasing ? 'LET GO!' : 'THROW ROCK (Enter)', x, 600, 222, 33, 17);
+  drawHeatMeter(c, side, x, 638);
+  write(c, 'Or drag on the ice and let go. 1-4 thrower,', x, 662, 11.5, '#a9cad6', { fit: 222 });
+  write(c, '5-8 strategy, arrows fine-tune the aim.', x, 676, 11.5, '#a9cad6', { fit: 222 });
 }
 
 function drawThrowerPicker(c, match, side, x, y, view) {
@@ -223,13 +223,13 @@ function drawStrategyPicker(c, x, y, view) {
   write(c, 'PICK THE STRATEGY', x, y, 12, INK.label, { bold: true });
   STRATEGIES.forEach((strategy, i) => {
     const left = x + (i % 2) * 114;
-    const top = y + 9 + Math.floor(i / 2) * 39;
+    const top = y + 9 + Math.floor(i / 2) * 37;
     const known = view.plan !== null;
     const offered = !known || strategy.id in view.plan.byStrategy;
-    const hover = offered && addButton(`strategy-${strategy.id}`, left, top, 108, 36);
+    const hover = offered && addButton(`strategy-${strategy.id}`, left, top, 108, 34);
     const chosen = view.strategy === strategy.id;
     const advised = known && view.plan.call.strategy === strategy.id;
-    fillBox(c, chosen ? '#e9f7fb' : hover ? INK.hover : INK.key, left, top, 108, 36, 6);
+    fillBox(c, chosen ? '#e9f7fb' : hover ? INK.hover : INK.key, left, top, 108, 34, 6);
     if (advised) {
       c.strokeStyle = INK.gold;
       c.lineWidth = 2;
@@ -237,8 +237,9 @@ function drawStrategyPicker(c, x, y, view) {
       drawStar(c, left + 96, top + 11, 7, chosen ? '#d08a00' : INK.gold);
     }
     const ink = chosen ? '#103040' : offered ? '#ffffff' : '#527485';
-    write(c, strategy.name, left + 9, top + 13, 15.5, ink, { bold: true });
-    write(c, offered ? nameWeight(strategy.reach) : 'no shot on', left + 9, top + 28, 11, chosen ? '#3d6476' : offered ? '#9cc4d4' : '#527485');
+    write(c, strategy.name, left + 9, top + 12, 15.5, ink, { bold: true });
+    const blurb = !offered ? (strategy.id === 'ride' ? 'no groove yet' : 'no shot on') : strategy.blurb || nameWeight(strategy.reach);
+    write(c, blurb, left + 9, top + 26, 11, chosen ? '#3d6476' : offered ? '#9cc4d4' : '#527485');
   });
 }
 

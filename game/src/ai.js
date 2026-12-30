@@ -95,20 +95,21 @@ function listBlanks(calls, stones, team) {
 
 // Throw down a groove the way it was carved, with less weight because the groove runs faster.
 function listGrooveRides(calls, field) {
-  const routes = [];
-  for (const groove of field.grooves) {
-    if (!groove.shot || grooveLength(groove) < 30) continue;
-    const tail = groove.points[groove.points.length - 1];
-    if (tail.x < 112) continue;
-    const miss = Math.hypot(tail.x - SHEET.teeX, tail.y);
-    routes.push({ groove, worth: averageGrooveDepth(groove) * 4 - miss * 0.4 });
-  }
-  routes.sort((a, b) => b.worth - a.worth);
-  for (const { groove } of routes.slice(0, 5)) {
+  for (const { groove } of usableGrooves(field).slice(0, 5)) {
     for (const lighter of [2, 7, 12, 17, 22]) {
       const shot = { angle: groove.shot.angle, reach: Math.max(AIM.minReach, Math.min(130, groove.shot.reach) - lighter), curl: groove.shot.curl };
       const label = `Ride groove ${groove.number}`;
-      calls.push({ kind: 'ride', label, shot });
+      calls.push({ kind: 'ride', label, shot, groove });
+    }
+  }
+}
+
+// Cut a new channel for later stones: peel weight along a line to the button, so the stone
+// itself can never score. Worth it only while the sheet has no deep channel yet.
+function listCarves(calls, match, team) {
+  for (const y of [-3, -1.5, 0, 1.5, 3]) {
+    for (const curl of [1, -1]) {
+      calls.push({ kind: 'carve', label: 'Carve a groove', shot: { angle: Math.atan2(y, SHEET.teeX), reach: GROOVE.carveReach, curl, carve: true } });
     }
   }
 }
@@ -123,6 +124,7 @@ function listCalls(match, team) {
   listRaises(calls, stones, team);
   listBlanks(calls, stones, team);
   listGrooveRides(calls, match.grooves);
+  listCarves(calls, match, team);
   return calls;
 }
 
@@ -130,6 +132,8 @@ function listCalls(match, team) {
 function fitsCall(match, team, call, world) {
   const before = match.stones.filter((s) => s.inPlay);
   const thrown = world.delivered;
+  if (call.strategy === 'ride') return thrown.rideFeet >= GROOVE.countedRide;
+  if (call.strategy === 'carve') return !thrown.inPlay; // the peel weight carried it through the house
   if (call.strategy === 'draw') return isInHouse(thrown);
   if (call.strategy === 'guard') return isFreeGuard(thrown) && !thrown.touched;
   if (call.strategy === 'blank') return !thrown.inPlay;
@@ -190,9 +194,10 @@ function* planShot(match, team, thorough) {
     throwers[id] = { player, profile: throwProfile(match, team, player) };
   }
   for (const call of calls) {
-    call.strategy = call.kind === 'ride' ? 'draw' : call.kind;
+    call.strategy = call.kind;
     call.thrower = throwers[call.strategy].player;
     call.shot = limitShot(call.shot, throwers[call.strategy].profile);
+    if (call.kind === 'carve') call.shot.reach = GROOVE.carveReach;
     call.misread = gaussian(match.random) * blend(ABILITY.misread, wisdom);
     const world = forecastThrow(match, team, call.shot, null);
     call.fits = fitsCall(match, team, call, world);
@@ -200,6 +205,11 @@ function* planShot(match, team, thorough) {
     call.spot = { x: world.delivered.x, y: world.delivered.y, inPlay: world.delivered.inPlay };
     // A rail forgives a poor release, so between equal shots take the groove.
     if (call.kind === 'ride' && world.delivered.rideFeet > 40) call.value += 0.15;
+    // A channel cut now pays for every stone after it, so carving early is worth a stone that
+    // cannot score — but only while the sheet has no deep channel yet.
+    if (call.kind === 'carve' && (!deepest || deepest.depth < 0.45)) {
+      call.value += match.thrown < 6 ? 0.55 : match.thrown < 10 ? 0.25 : 0;
+    }
     // Early channels pay for the rest of the match, so a route to the button is worth carving.
     if (call.kind === 'draw' && distanceToButton(call.spot) < 2 && (!deepest || deepest.depth < 0.45)) call.value += 0.2;
     // Blanking is for the hammer team, late in an end; any earlier it only throws stones away.
@@ -234,6 +244,12 @@ function* planShot(match, team, thorough) {
   const byStrategy = {};
   for (const call of [...finalists, ...runnersUp].sort((a, b) => b.value - a.value)) {
     if (call.fits && !byStrategy[call.strategy]) byStrategy[call.strategy] = call;
+  }
+  // Carve is a standing offer, not an outcome to win: the player can always cut a channel,
+  // even when no carve call made the finalists.
+  if (!byStrategy.carve) {
+    const carve = calls.filter((call) => call.kind === 'carve').sort((a, b) => b.value - a.value)[0];
+    if (carve) byStrategy.carve = carve;
   }
   return { call: finalists[0], byStrategy };
 }

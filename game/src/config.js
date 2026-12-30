@@ -60,6 +60,8 @@ const GROOVE = {
   countedLength: 6, // shorter marks are scratches, not grooves
   struckShare: 0.5, // knocked stones cut half as deep as thrown ones
   countedRide: 50, // feet in grooves before a throw counts as a ride
+  carveDepth: 3, // a carving stone cuts this many times deeper than a normal slide
+  carveReach: 205, // the peel weight a carving stone is thrown with, so it cannot score
 };
 
 const AIM = {

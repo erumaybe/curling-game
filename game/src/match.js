@@ -31,8 +31,9 @@ function createMatch(seed, homeId, awayId) {
     note: '',
     stats: {
       throws: { red: 0, yellow: 0 },
-      longestRide: { feet: 0, team: null, end: 0 },
+      longestRide: { feet: 0, team: null, end: 0, rider: null },
       rides: { red: 0, yellow: 0 },
+      carves: { red: 0, yellow: 0 },
       scoredThroughGroove: { red: 0, yellow: 0 },
       hogged: 0,
       hits: 0,
@@ -83,6 +84,7 @@ function throwStone(match, shot, thrower = classicThrower(match), intent = null)
   match.stones = match.stones.filter((s) => s.inPlay);
   match.delivered = launchStone(team, shot);
   match.delivered.onFire = isOnFire(side);
+  if (intent && intent.strategy === 'carve') match.delivered.carveDeep = true;
   match.stones.push(match.delivered);
   match.reel.push({
     team, thrower, intent, end: match.end, throwNumber: match.thrown + 1, delivered: match.stones.length - 1,
@@ -124,8 +126,15 @@ function stepMatch(match, wantsSweep) {
   match.sweeping = wantsSweep && canSweep(match);
   if (match.sweeping) layBrushMark(match);
   const eventsBefore = match.events.length;
+  const wasRiding = match.delivered ? match.delivered.rideId : 0;
   stepStones(match, TICK, true);
+  const stone = match.delivered;
+  // The moment a stone catches a groove: one event for the callout and the crowd, not a hit.
+  if (stone && stone.rideId && !wasRiding && !stone.touched) {
+    match.events.push({ type: 'ride', groove: stone.rideId, x: stone.x, y: stone.y });
+  }
   for (const hit of match.events.slice(eventsBefore)) {
+    if (hit.type !== 'hit') continue;
     match.stats.hits++;
     match.impacts.push({ x: hit.x, y: hit.y, force: hit.force, tick: match.tick });
   }
@@ -180,6 +189,7 @@ function settleThrow(match) {
   }
   recordRide(match, stone);
   recordThrow(match, stone, broken);
+  if (match.intent && match.intent.strategy === 'carve') match.stats.carves[stone.team]++;
   numberNewGrooves(match.grooves);
   match.thrown++;
   match.phase = match.thrown >= RULES.stonesPerEnd ? 'scoring' : 'aim';
@@ -213,7 +223,7 @@ function recordRide(match, stone) {
   if (stone.rideFeet < GROOVE.countedRide) return;
   match.stats.rides[stone.team]++;
   if (stone.rideFeet > match.stats.longestRide.feet) {
-    match.stats.longestRide = { feet: stone.rideFeet, team: stone.team, end: match.end };
+    match.stats.longestRide = { feet: stone.rideFeet, team: stone.team, end: match.end, rider: match.thrower };
   }
 }
 

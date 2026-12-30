@@ -10,7 +10,7 @@ function isGrooveRideMoment(match) {
   const stone = match.delivered;
   if (match.end < 2 || !stone.rideId || stone.touched) return false;
   if (stone.x < 114 || stone.x > 119.5 || stone.rideFeet < 60 || stonesInPlay(match) < 4) return false;
-  if (match.intent.strategy !== 'draw' || distanceToButton(match.intent.spot) > 3) return false;
+  if (!['draw', 'ride'].includes(match.intent.strategy) || distanceToButton(match.intent.spot) > 3) return false;
   const words = skipCallsWeight(match);
   if (!words || words.tone === 'heavy') return false;
   const { points } = match.grooves.grooves.find((groove) => groove.id === stone.rideId);
@@ -43,6 +43,15 @@ function isSweepingMoment(match) {
   return swept.inPlay && !swept.touched && !alone.touched && swept.x - alone.x > 0.8 && Math.abs(swept.y - alone.y) > 0.3;
 }
 
+// Early in the match, the home side to throw, no deep channel cut yet: a clean shot of the
+// carve call on the panel.
+function isCarveMoment(match) {
+  if (match.end > 2 || match.thrown < 2 || match.thrown > 8) return false;
+  if (teamToThrow(match) !== 'red' || stonesInPlay(match) < 2) return false;
+  const deepest = findDeepestGroove(match.grooves);
+  return !deepest || deepest.depth < 0.45;
+}
+
 // The bot has just thrown, the home side is next, and there is a real choice to make.
 function isCallMoment(match) {
   if (match.end < 2 || teamToThrow(match) !== 'red' || match.thrown < 7 || match.thrown > 13) return false;
@@ -55,6 +64,7 @@ const SHOT_MOMENTS = {
   takeout: isTakeoutMoment,
   sweep: isSweepingMoment,
   call: isCallMoment, // between throws
+  carve: isCarveMoment, // between throws
   teams: null,
   final: null,
 };
@@ -81,7 +91,7 @@ function playToShotMoment(shot, homeId, awayId) {
     playEffectsStep(played);
     return isMoment(played);
   });
-  const found = shot.name === 'call' ? botPlayToTurn(match, isCallMoment) : botPlayUntil(match, watch);
+  const found = ['call', 'carve'].includes(shot.name) ? botPlayToTurn(match, isMoment) : botPlayUntil(match, watch);
   document.title = found || shot.name === 'final' ? 'shot ready' : 'shot not found';
   return match;
 }

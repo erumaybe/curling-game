@@ -8,6 +8,8 @@ const STRATEGIES = [
   { id: 'freeze', name: 'Freeze', reach: 124, wants: { acc: 0.45, wgt: 0.55, pow: 0 } },
   { id: 'raise', name: 'Raise', reach: 134, wants: { acc: 0.6, wgt: 0.3, pow: 0.1 } },
   { id: 'blank', name: 'Blank', reach: 215, wants: { acc: 0.3, wgt: 0, pow: 0.7 } },
+  { id: 'ride', name: 'Ride', reach: 126, wants: { acc: 0.5, wgt: 0.5, pow: 0 }, blurb: 'ride a groove' },
+  { id: 'carve', name: 'Carve', reach: GROOVE.carveReach, wants: { acc: 0.4, wgt: 0.4, pow: 0.2 }, blurb: 'cut a groove' },
 ];
 
 function findStrategy(id) {
@@ -77,6 +79,24 @@ function gradeByDistance(feet, steps) {
 function gradeThrow(match, intent, stone) {
   const { target, targetWas, spot } = intent;
   const landed = stone.inPlay ? Math.hypot(stone.x - spot.x, stone.y - spot.y) : Infinity;
+  if (intent.strategy === 'ride') {
+    if (!stone.inPlay) return 1;
+    if (stone.rideFeet < 20) return 2; // never caught the groove it was aimed at
+    const grade = gradeByDistance(landed, [1, 2, 3.4, 5.5]);
+    return isInHouse(stone) && distanceToButton(stone) <= distanceToButton(spot) ? Math.max(3, grade) : grade;
+  }
+  if (intent.strategy === 'carve') {
+    // A carve is marked on the channel it cut, not on where the stone ended up — the stone is
+    // thrown through the house on purpose, so it cannot score.
+    const groove = match.grooves.grooves.find((g) => g.carve && g.team === stone.team && g.end === match.end);
+    if (!groove) return 1;
+    const length = grooveLength(groove);
+    const depth = averageGrooveDepth(groove);
+    if (length >= 40 && depth >= 0.5) return 4;
+    if (length >= 30 && depth >= 0.35) return 3;
+    if (length >= 15) return 2;
+    return 1;
+  }
   if (intent.strategy === 'takeout' && target) {
     if (!target.inPlay) return isInHouse(stone) ? 4 : 3;
     if (!target.touched) return 0;
@@ -113,6 +133,9 @@ function gradeThrow(match, intent, stone) {
 // ---- the release ----
 
 function limitShot(shot, profile) {
+  // A carving stone keeps its peel weight even for a player who cannot throw that heavy — the
+  // weight IS the cost of the carve, and it is what keeps the stone from scoring.
+  if (shot.carve) return { ...shot, power: profile.power };
   return { ...shot, reach: Math.min(shot.reach, profile.maxReach), power: profile.power };
 }
 

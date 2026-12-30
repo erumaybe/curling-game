@@ -17,6 +17,7 @@ const crowd = {
   watching: null, // the delivered stone being followed
   hitsSeen: 0,
   cheeredHit: false,
+  cheeredRide: false,
   rose: false,
   firesWere: 0,
 };
@@ -204,6 +205,7 @@ function watchSlide(match) {
     crowd.watching = stone;
     crowd.hitsSeen = 0;
     crowd.cheeredHit = false;
+    crowd.cheeredRide = false;
     crowd.rose = false;
     crowd.firesWere = match.sides[stone.team].fires;
   }
@@ -219,6 +221,11 @@ function watchSlide(match) {
   if (!crowd.rose && stone.rideId && !stone.touched && stone.rideFeet >= GROOVE.countedRide && stone.x > 109) {
     crowd.rose = true;
     cheerFor(stone.team, 0.8);
+  }
+  // The catch itself: the stands shout the moment the stone drops into the channel.
+  if (!crowd.cheeredRide && stone.rideId && !stone.touched) {
+    crowd.cheeredRide = true;
+    cheerFor(stone.team, 0.75, 'GROOVE RIDE!');
   }
 }
 

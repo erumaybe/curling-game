@@ -276,6 +276,43 @@ test('a Blank call leaves nobody counting', () => {
   assert.ok(made >= TRIES * 0.9);
 });
 
+test('a Ride call follows a groove home', () => {
+  const { made, offered } = playStrategy('ride', TRIES, (m) => {
+    // Carve a channel to the button first, the way a match would.
+    for (let i = 0; i < 4; i++) {
+      m.stones = [];
+      throwStone(m, { angle: 0, reach: 124, curl: 1 }, 0);
+      slide(m, i > 0);
+    }
+    m.stones = [];
+    return null;
+  }, (m) => m.delivered.rideFeet >= GROOVE.countedRide);
+  assert.ok(offered >= TRIES * 0.5, 'ride is offered when a groove exists');
+  assert.ok(made >= offered * 0.6);
+});
+
+test('a Carve call cuts a deep groove and sacrifices the stone', () => {
+  const { made, offered } = playStrategy('carve', TRIES, () => null, (m) => {
+    const groove = m.grooves.grooves.find((g) => g.carve);
+    return groove && grooveLength(groove) >= 30 && averageGrooveDepth(groove) >= 0.35 && !isInHouse(m.delivered);
+  });
+  assert.ok(offered >= TRIES * 0.9, 'carve is always offered');
+  assert.ok(made >= offered * 0.8);
+});
+
+test('the bot rides grooves and carves them in real matches', () => {
+  let rides = 0;
+  let carves = 0;
+  for (const seed of [11, 22, 33]) {
+    const match = botPlayFullMatch(seed, 'aurora', 'maple');
+    rides += match.stats.rides.red + match.stats.rides.yellow;
+    carves += match.stats.carves.red + match.stats.carves.yellow;
+  }
+  console.log(`  3 matches: ${rides} rides, ${carves} carves`);
+  assert.ok(rides > 0, 'the bot rides grooves');
+  assert.ok(carves > 0, 'the bot carves grooves');
+});
+
 test('end efficiencies count hammer, force and steal ends', () => {
   const match = fresh('aurora');
   match.ends = [

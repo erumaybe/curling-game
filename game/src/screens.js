@@ -283,12 +283,18 @@ function drawGrooveStats(c, match) {
   const deepest = findDeepestGroove(match.grooves);
   const ride = stats.longestRide;
   const through = stats.scoredThroughGroove;
+  const riderName = ride.team && ride.rider !== null && ride.rider !== undefined
+    ? match.sides[ride.team].team.players[ride.rider].name
+    : null;
+  const carves = stats.carves || { red: 0, yellow: 0 };
   const facts = [
     [String(countCarvedGrooves(match.grooves)), 'grooves carved', `in ${stats.throws.red + stats.throws.yellow} throws`],
-    [`${Math.round(ride.feet)} ft`, 'longest groove ride', ride.team ? `${TEAM_NAMES[ride.team]}, end ${ride.end}` : 'nobody rode one'],
+    [`${Math.round(ride.feet)} ft`, 'longest groove ride', riderName ? `${riderName}, ${TEAM_NAMES[ride.team]}, end ${ride.end}` : 'nobody rode one'],
     [String(through.red + through.yellow), 'stones scored through a groove', `${TEAM_NAMES.red} ${through.red}, ${TEAM_NAMES.yellow} ${through.yellow}`],
     [`${deepest ? Math.round(deepest.depth * 100) : 0}%`, 'deepest channel', deepest ? `groove ${deepest.groove.number}, from end ${deepest.groove.end}` : 'swept clean'],
+    [String(carves.red + carves.yellow), 'carved on purpose', carves.red + carves.yellow ? `${TEAM_NAMES.red} ${carves.red}, ${TEAM_NAMES.yellow} ${carves.yellow}` : 'nobody sacrificed a stone'],
   ];
+  write(c, 'GROOVE REPORT', 900, 428, 16, '#8fd3e6', { bold: true });
   facts.forEach(([number, label, detail], i) => {
     const y = 440 + i * 55;
     fillBox(c, '#143c50', 900, y, 356, 48, 8);

@@ -115,10 +115,12 @@ function carveGroove(field, stone, contact, speed, swept, end) {
   if (!stone.carving) {
     stone.carving = startGroove(field, stone.team, end, stone.shot);
     stone.carvingId = stone.carving.id;
+    if (stone.carveDeep) stone.carving.carve = true;
   }
   const slow = 1 - Math.min(1, speed / 40);
   const share = stone.shot ? 1 : GROOVE.struckShare;
-  const depth = (GROOVE.freshDepth + GROOVE.slowDepth * slow) * (swept ? 0.75 : 1) * share;
+  const deep = stone.carveDeep ? GROOVE.carveDepth : 1;
+  const depth = Math.min(1, (GROOVE.freshDepth + GROOVE.slowDepth * slow) * (swept ? 0.75 : 1) * share * deep);
   addGroovePoint(field, stone.carving, stone.x, stone.y, stone.vx / speed, stone.vy / speed, depth);
 }
 
@@ -215,4 +217,25 @@ function findDeepestGroove(field) {
     }
   }
   return best ? { groove: best, depth: bestDepth } : null;
+}
+
+function grooveById(field, id) {
+  return field.grooves.find((groove) => groove.id === id) || null;
+}
+
+// Grooves a stone can actually ride home: long enough, reaching the house, deep enough to hold,
+// and carved by a throw whose line a new stone can follow.
+function usableGrooves(field) {
+  const routes = [];
+  for (const groove of field.grooves) {
+    if (!groove.shot || grooveLength(groove) < 30) continue;
+    const tail = groove.points[groove.points.length - 1];
+    if (!tail || tail.x < 112) continue;
+    const depth = averageGrooveDepth(groove);
+    if (depth < 0.08) continue;
+    const miss = Math.hypot(tail.x - SHEET.teeX, tail.y);
+    routes.push({ groove, depth, worth: depth * 4 - miss * 0.4 });
+  }
+  routes.sort((a, b) => b.worth - a.worth);
+  return routes;
 }

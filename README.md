@@ -15,6 +15,10 @@ match. A stone that enters a groove follows its curve and keeps more of its spee
 - A stone in a groove is steered along it. Slow stones are held, fast ones can jump out.
 - Riding a groove wears it down a little. Sweeping during the ride cuts it deeper instead.
 - Sweeping beside a groove flattens it, so you can erase the other team's channel.
+- A Carve call throws one stone at peel weight to cut a new deep channel. The stone itself can
+  never score, so the channel has to be worth the stone.
+- A Ride call sends a stone down a channel that is already cut, at less weight, because the groove
+  runs faster. The crowd shouts the moment it catches.
 - After the last end you see the memory map: every groove still in the ice, and who carved it.
 
 The rest is curling: 8 ends, 8 stones a team, the hammer, the hog line, the free guard zone before
@@ -24,7 +28,7 @@ the sixth stone, and up to 2 extra ends if the match is tied.
 
 Pick one of six invented teams and an opponent. You play on your own team's rink.
 
-![The six team sheets](screenshots/3-team-select.jpg)
+![The six team sheets](docs/team-select.jpg)
 
 | Stat | What it changes |
 |---|---|
@@ -40,8 +44,9 @@ in one end is less accurate.
 
 ## Calling a shot
 
-Before each throw, pick who throws and one of six strategies: Draw, Guard, Takeout, Freeze, Raise or
-Blank. The skip suggests one, and you can ignore it. Then let go while the marker is on the green.
+Before each throw, pick who throws and one of eight strategies: Draw, Guard, Takeout, Freeze, Raise,
+Blank, Ride or Carve. The skip suggests one, and you can ignore it. Then let go while the marker is
+on the green.
 
 - Brooms are limited: one meter lasts the whole end, and a late sweep does more than an early one.
 - Two or three good throws in a row set your stones on fire, with steadier aim until a bad one.
@@ -50,7 +55,7 @@ Blank. The skip suggests one, and you can ignore it. Then let go while the marke
 
 ## The crowd
 
-![A take-out, and the stands on their feet](screenshots/2-take-out.jpg)
+![A carve lined up, one stone sacrificed to cut a channel](screenshots/2-carve-lineup.jpg)
 
 The stands hold fans of both teams and some of neither, and they follow the play:
 
@@ -65,7 +70,7 @@ game cuts spectators and ice chips, and nothing else.
 
 | | Mouse | Keyboard |
 |---|---|---|
-| Thrower and strategy | Buttons | 1 to 4, then 5 to 0 |
+| Thrower and strategy | Buttons | 1 to 4, then 5 to 8 |
 | Aim and weight | Drag on the ice to your target, or click a weight stop | Arrows, Shift for fine steps |
 | Throw | Release the drag, or the Throw Rock button | Enter |
 | Let go on green | Click | Space or Enter |
