@@ -9,7 +9,10 @@ function stonesInPlay(match) {
 function isGrooveRideMoment(match) {
   const stone = match.delivered;
   if (match.end < 2 || !stone.rideId || stone.touched) return false;
-  if (stone.x < 114 || stone.x > 119.5 || stone.rideFeet < 60 || stonesInPlay(match) < 6) return false;
+  if (stone.x < 114 || stone.x > 119.5 || stone.rideFeet < 60 || stonesInPlay(match) < 4) return false;
+  if (match.intent.strategy !== 'draw' || distanceToButton(match.intent.spot) > 3) return false;
+  const words = skipCallsWeight(match);
+  if (!words || words.tone === 'heavy') return false;
   const { points } = match.grooves.grooves.find((groove) => groove.id === stone.rideId);
   const tail = points[points.length - 1];
   const start = points.find((point) => point.x > 104);
@@ -25,8 +28,9 @@ function isTakeoutMoment(match) {
   if (match.end < 2 || !shooter.touched || stonesInPlay(match) < 6) return false;
   const target = match.stones.find((s) => s.inPlay && s.team !== shooter.team && s.touched && s.vx > 6);
   if (!target || target.x > 131) return false;
-  const apart = Math.hypot(target.x - shooter.x, target.y - shooter.y);
-  return apart > 1.5 && apart < 3;
+  // Late enough for the stands to have seen it, early enough for the flash to be there still.
+  const sinceHit = (match.tick - match.impacts[0].tick) * TICK;
+  return match.impacts[0].force > 9 && sinceHit > 0.17 && sinceHit < 0.25;
 }
 
 // Brooms hard at work, with a long trail behind and a clear difference to where the stone will stop.
@@ -39,10 +43,19 @@ function isSweepingMoment(match) {
   return swept.inPlay && !swept.touched && !alone.touched && swept.x - alone.x > 0.8 && Math.abs(swept.y - alone.y) > 0.3;
 }
 
+// The bot has just thrown, the home side is next, and there is a real choice to make.
+function isCallMoment(match) {
+  if (match.end < 2 || teamToThrow(match) !== 'red' || match.thrown < 7 || match.thrown > 13) return false;
+  const sides = new Set(match.stones.filter(isInHouse).map((stone) => stone.team));
+  return stonesInPlay(match) >= 5 && sides.size === 2;
+}
+
 const SHOT_MOMENTS = {
   groove: isGrooveRideMoment,
   takeout: isTakeoutMoment,
   sweep: isSweepingMoment,
+  call: isCallMoment, // between throws
+  teams: null,
   final: null,
 };
 
@@ -53,9 +66,22 @@ function requestedShot() {
   return { name, seed: Number(query.get('seed')) || 1 };
 }
 
-function playToShotMoment(shot) {
-  const match = createMatch(shot.seed);
-  const found = botPlayUntil(match, SHOT_MOMENTS[shot.name]);
+// The crowd and the ice chips follow every step, exactly as they do in front of a player.
+function playEffectsStep(match) {
+  watchSlide(match);
+  shaveIce(match, TICK);
+  updateCrowd(TICK);
+  updateEffects(TICK);
+}
+
+function playToShotMoment(shot, homeId, awayId) {
+  const match = createMatch(shot.seed, homeId, awayId);
+  const isMoment = SHOT_MOMENTS[shot.name];
+  const watch = isMoment && ((played) => {
+    playEffectsStep(played);
+    return isMoment(played);
+  });
+  const found = shot.name === 'call' ? botPlayToTurn(match, isCallMoment) : botPlayUntil(match, watch);
   document.title = found || shot.name === 'final' ? 'shot ready' : 'shot not found';
   return match;
 }

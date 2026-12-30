@@ -20,14 +20,58 @@ match. A stone that enters a groove follows its curve and keeps more of its spee
 The rest is curling: 8 ends, 8 stones a team, the hammer, the hog line, the free guard zone before
 the sixth stone, and up to 2 extra ends if the match is tied.
 
+## Teams
+
+Pick one of six invented teams and an opponent. You play on your own team's rink.
+
+![The six team sheets](screenshots/3-team-select.jpg)
+
+| Stat | What it changes |
+|---|---|
+| ACC | How far a throw strays sideways, and how wide the green zone is on the release meter |
+| POW | How hard a struck stone is driven, and the heaviest weight a player can throw |
+| SWP | How much farther and straighter a swept stone runs |
+| WGT | How far a throw strays long or short |
+| STR | How well the skip picks shots, and how true your dashed aiming line is |
+| CLU | How much accuracy is lost in the last end or when behind |
+
+Each player has stats too, and they count as much as the team's. A third stone from the same player
+in one end is less accurate.
+
+## Calling a shot
+
+Before each throw, pick who throws and one of six strategies: Draw, Guard, Takeout, Freeze, Raise or
+Blank. The skip suggests one, and you can ignore it. Then let go while the marker is on the green.
+
+- Brooms are limited: one meter lasts the whole end, and a late sweep does more than an early one.
+- Two or three good throws in a row set your stones on fire, with steadier aim until a bad one.
+- Every throw is marked 0 to 4 against its call. The final screen shows shooting percentages for each
+  player, and hammer, force and steal efficiency.
+
+## The crowd
+
+![A take-out, and the stands on their feet](screenshots/2-take-out.jpg)
+
+The stands hold fans of both teams and some of neither, and they follow the play:
+
+- They cheer a take-out, a stone riding a groove home, and a draw to the button.
+- They hold their heads at a hogged stone or a bad miss.
+- They go wild for a team catching fire, a win, and above all a steal.
+
+Everything is drawn and synthesized in code. If the frame rate stays under 32 for two seconds, the
+game cuts spectators and ice chips, and nothing else.
+
 ## Controls
 
 | | Mouse | Keyboard |
 |---|---|---|
-| Aim and weight | Drag from the hack to your target | Arrows, Shift for fine steps |
-| Throw | Release | Enter |
+| Thrower and strategy | Buttons | 1 to 4, then 5 to 0 |
+| Aim and weight | Drag on the ice to your target, or click a weight stop | Arrows, Shift for fine steps |
+| Throw | Release the drag, or the Throw Rock button | Enter |
+| Let go on green | Click | Space or Enter |
 | Curl | Out-turn and In-turn buttons | Q and E |
 | Sweep | Hold the button | Hold Space |
+| Replay the end | Button | R |
 | Fast forward, sound | Buttons | F, M |
 
 Right-click or Esc cancels a drag.
@@ -43,11 +87,13 @@ Then open http://localhost:8080. Add `?bot=1` to watch the self-play bot throw R
 ## Check it
 
 ```
-node --test tests/rules.test.mjs
-node tests/bot-runs.mjs 10
-node tests/play-check.mjs
+node --test tests/rules.test.mjs tests/stats.test.mjs
+node tests/bot-runs.mjs 10 1 aurora
+node tests/play-check.mjs controls
+node tests/play-check.mjs match
+node tests/play-check.mjs frames
 node tests/take-shots.mjs screenshots
 ```
 
-The last two need `node serve.ts` running and desktop Chrome installed.
+The last four need `node serve.ts` running and desktop Chrome installed.
 `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` writes the hand-in to `out/`.

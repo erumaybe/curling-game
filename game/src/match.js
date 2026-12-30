@@ -1,8 +1,16 @@
 // The rules of the match: throwing order, hammer, hog line, free guard zone, scoring and stats.
 
-function createMatch(seed) {
+const REEL_TICKS = 4; // a replay frame is kept this often
+
+function createMatch(seed, homeId, awayId) {
   const match = {
     seed,
+    sides: { red: createSide(findTeam(homeId || 'aurora')), yellow: createSide(findTeam(awayId || 'alpine')) },
+    brooms: null,
+    thrower: 0,
+    intent: null,
+    lastThrow: null,
+    reel: [],
     random: makeSeededRandom(seed),
     grooves: createGrooveField(),
     stones: [],
@@ -42,6 +50,10 @@ function beginEnd(match) {
   match.brushMarks = [];
   match.phase = 'aim';
   match.note = '';
+  match.reel = [];
+  restSide(match.sides.red);
+  restSide(match.sides.yellow);
+  match.brooms = match.sides[teamToThrow(match)].brooms;
 }
 
 function teamToThrow(match) {
@@ -54,12 +66,28 @@ function stonesLeft(match, team) {
   return RULES.stonesPerTeam - (team === match.hammer ? second : first);
 }
 
-function throwStone(match, shot) {
+// The classic order: two stones each for the lead, the second, the vice-skip and the skip.
+function classicThrower(match) {
+  return Math.min(3, Math.floor(match.thrown / 4));
+}
+
+function throwStone(match, shot, thrower = classicThrower(match), intent = null) {
   const team = teamToThrow(match);
+  const side = match.sides[team];
+  match.thrower = thrower;
+  match.intent = intent;
+  match.brooms = side.brooms;
+  pickUpBrooms(side, thrower);
+  side.thrownBy[thrower]++;
   match.beforeThrow = match.stones.filter((s) => s.inPlay).map(copyStone);
   match.stones = match.stones.filter((s) => s.inPlay);
   match.delivered = launchStone(team, shot);
+  match.delivered.onFire = isOnFire(side);
   match.stones.push(match.delivered);
+  match.reel.push({
+    team, thrower, intent, end: match.end, throwNumber: match.thrown + 1, delivered: match.stones.length - 1,
+    onFire: match.delivered.onFire, teams: match.stones.map((s) => s.team), frames: [], removed: 0, signed: 0, grade: null,
+  });
   match.stats.throws[team]++;
   match.impacts = [];
   match.brushMarks = [];
@@ -69,7 +97,14 @@ function throwStone(match, shot) {
 
 function canSweep(match) {
   const stone = match.delivered;
-  return match.phase === 'slide' && stone !== null && isMoving(stone) && !stone.touched && stone.x > SHEET.nearHogX;
+  return match.phase === 'slide' && stone !== null && isMoving(stone) && !stone.touched && stone.x > SHEET.nearHogX && match.brooms.left > 0;
+}
+
+function recordReelFrame(match) {
+  const clip = match.reel[match.reel.length - 1];
+  const frame = new Float32Array(match.stones.length * 4);
+  match.stones.forEach((stone, i) => frame.set([stone.x, stone.y, stone.turn, stone.inPlay ? 1 : 0], i * 4));
+  clip.frames.push(frame);
 }
 
 function layBrushMark(match) {
@@ -94,7 +129,9 @@ function stepMatch(match, wantsSweep) {
     match.stats.hits++;
     match.impacts.push({ x: hit.x, y: hit.y, force: hit.force, tick: match.tick });
   }
-  if (!anyStoneMoving(match.stones)) settleThrow(match);
+  const stopped = !anyStoneMoving(match.stones);
+  if (stopped || match.tick % REEL_TICKS === 0) recordReelFrame(match);
+  if (stopped) settleThrow(match);
 }
 
 function isHogged(stone) {
@@ -125,12 +162,14 @@ function breaksFreeGuardZone(before, after, thrown, team) {
 function settleThrow(match) {
   const stone = match.delivered;
   match.sweeping = false;
+  let broken = false;
   if (isHogged(stone)) {
     stone.inPlay = false;
     match.stats.hogged++;
     match.note = 'Hogged! The stone is removed';
   } else if (breaksFreeGuardZone(match.beforeThrow, match.stones, match.thrown, stone.team)) {
     match.stones = match.beforeThrow;
+    broken = true;
     match.note = 'Free guard zone: the guard goes back';
   } else if (stone.rideFeet >= GROOVE.countedRide) {
     match.note = `Rode a groove for ${Math.round(stone.rideFeet)} ft`;
@@ -140,10 +179,34 @@ function settleThrow(match) {
     match.note = 'Through the house';
   }
   recordRide(match, stone);
+  recordThrow(match, stone, broken);
   numberNewGrooves(match.grooves);
   match.thrown++;
   match.phase = match.thrown >= RULES.stonesPerEnd ? 'scoring' : 'aim';
   if (match.phase === 'scoring') finishEnd(match);
+}
+
+// Marks the throw out of 4 against what was called, and feeds the player's record and the streak.
+function recordThrow(match, stone, broken) {
+  const side = match.sides[stone.team];
+  const clip = match.reel[match.reel.length - 1];
+  const score = scoreHouse(match.stones);
+  clip.signed = score.team === null ? 0 : score.team === 'red' ? score.points : -score.points;
+  if (!broken) {
+    match.beforeThrow.forEach((before, i) => {
+      if (before.team !== stone.team && !match.stones[i].inPlay) clip.removed++;
+    });
+  }
+  if (!match.intent) return;
+  const grade = broken ? 0 : gradeThrow(match, match.intent, stone);
+  clip.grade = grade;
+  match.lastThrow = { team: stone.team, thrower: match.thrower, grade, accuracy: stone.shot.accuracy, strategy: match.intent.strategy };
+  side.shooting[match.thrower].throws++;
+  side.shooting[match.thrower].points += grade;
+  const wasOnFire = isOnFire(side);
+  if (grade < 3) side.heat = 0;
+  else side.heat = Math.min(HEAT.full, side.heat + (grade === 4 ? HEAT.perfect : HEAT.good));
+  if (!wasOnFire && isOnFire(side)) side.fires++;
 }
 
 function recordRide(match, stone) {
@@ -186,6 +249,8 @@ function finishEnd(match) {
     points: result.points,
     throughGroove,
     hammerWas: match.hammer,
+    counting: result.counting,
+    highlights: pickHighlights(match.reel, result.team, match.hammer),
   };
   match.ends.push(match.lastEnd);
   match.hammer = nextHammer(match.hammer, result.team);
@@ -193,6 +258,45 @@ function finishEnd(match) {
   const red = totalScore(match, 'red');
   const yellow = totalScore(match, 'yellow');
   match.winner = red === yellow ? 'tie' : red > yellow ? 'red' : 'yellow';
+}
+
+// The throws worth seeing again: the biggest take-out, and always the stone that decided the end.
+function pickHighlights(reel, scoringTeam, hammer) {
+  if (reel.length === 0) return [];
+  let deciding = reel[reel.length - 1];
+  for (let i = 1; i < reel.length; i++) if (reel[i].signed !== reel[i - 1].signed) deciding = reel[i];
+  let biggest = null;
+  for (const clip of reel) if (clip.removed > (biggest ? biggest.removed : 0)) biggest = clip;
+  const stolen = scoringTeam !== null && scoringTeam !== hammer;
+  const picks = [{ clip: deciding, title: stolen ? 'The steal' : 'The deciding stone' }];
+  if (biggest && biggest !== deciding) picks.push({ clip: biggest, title: biggest.removed > 1 ? 'The big take-out' : 'The take-out' });
+  return picks.sort((a, b) => a.clip.throwNumber - b.clip.throwNumber);
+}
+
+function shootingPercent(record) {
+  return record.throws ? Math.round((record.points / (record.throws * 4)) * 100) : null;
+}
+
+function teamShooting(side) {
+  const total = { throws: 0, points: 0 };
+  for (const record of side.shooting) {
+    total.throws += record.throws;
+    total.points += record.points;
+  }
+  return shootingPercent(total);
+}
+
+// Hammer: ends with it that scored two or more. Force: ends without it that held the rival to one.
+// Steal: ends without it that scored.
+function endEfficiency(match, team) {
+  const withHammer = match.ends.filter((end) => end.hammerWas === team);
+  const without = match.ends.filter((end) => end.hammerWas !== team);
+  const part = (ends, test) => ({ made: ends.filter(test).length, of: ends.length });
+  return {
+    hammer: part(withHammer, (end) => end.team === team && end.points >= 2),
+    force: part(without, (end) => end.team !== null && end.team !== team && end.points === 1),
+    steal: part(without, (end) => end.team === team),
+  };
 }
 
 function isMatchOver(match) {

@@ -1,5 +1,5 @@
 // How stones move: friction, curl, groove steering, sweeping and stone-on-stone collisions.
-// A "world" is anything with { stones, grooves, delivered, sweeping, end, events }.
+// A "world" is anything with { stones, grooves, delivered, sweeping, brooms, end, events }.
 
 const grooveContact = { point: null, offset: 0, dirX: 1, dirY: 0, depth: 0 };
 
@@ -8,6 +8,7 @@ function createStone(team, x, y) {
     team, x, y,
     vx: 0, vy: 0, curl: 0, turn: 0,
     inPlay: true, touched: false, shot: null,
+    power: 1, onFire: false,
     rideId: 0, rideFeet: 0, carvingId: 0, carving: null, carveOdometer: 0,
   };
 }
@@ -22,6 +23,7 @@ function launchStone(team, shot) {
   stone.vx = Math.cos(shot.angle) * speed;
   stone.vy = Math.sin(shot.angle) * speed;
   stone.curl = shot.curl;
+  stone.power = shot.power || 1;
   stone.shot = shot;
   return stone;
 }
@@ -40,6 +42,10 @@ function curlPullAt(speed) {
   return PHYSICS.curlPull * (1 - (1 - PHYSICS.curlAtFullSpeed) * fast);
 }
 
+function sweepWorthAt(speed) {
+  return blend([SWEEP.lateWorth, SWEEP.earlyWorth], Math.min(1, speed / PHYSICS.fullSpeed));
+}
+
 function slideStone(world, stone, dt, carve) {
   const speed = Math.hypot(stone.vx, stone.vy);
   if (speed < PHYSICS.stopSpeed) {
@@ -51,14 +57,16 @@ function slideStone(world, stone, dt, carve) {
   }
   const dirX = stone.vx / speed;
   const dirY = stone.vy / speed;
-  const swept = world.sweeping && stone === world.delivered;
+  const swept = world.sweeping && stone === world.delivered && world.brooms.left > 0;
   const inGroove = findGrooveUnderStone(world.grooves, stone, dirX, dirY, grooveContact);
 
   let friction = PHYSICS.friction;
   let sideways = stone.curl * curlPullAt(speed);
   if (swept) {
-    friction *= PHYSICS.sweepFriction;
-    sideways *= PHYSICS.sweepCurl;
+    const worth = sweepWorthAt(speed);
+    friction *= 1 - world.brooms.cut * worth;
+    sideways *= 1 - (1 - world.brooms.curl) * Math.min(1, worth);
+    world.brooms.left = Math.max(0, world.brooms.left - speed * dt);
   }
   if (inGroove) {
     friction *= grooveGlide(grooveContact);
@@ -115,10 +123,11 @@ function collideStones(world, a, b) {
   const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
   if (closing <= 0) return;
   const push = (closing * (1 + PHYSICS.restitution)) / 2;
-  a.vx -= push * nx;
-  a.vy -= push * ny;
-  b.vx += push * nx;
-  b.vy += push * ny;
+  // A powerful thrower's stone drives whatever it strikes harder.
+  a.vx -= push * nx * b.power;
+  a.vy -= push * ny * b.power;
+  b.vx += push * nx * a.power;
+  b.vy += push * ny * a.power;
   for (const stone of [a, b]) {
     stone.touched = true;
     stone.rideId = 0;
@@ -161,7 +170,7 @@ function forecastThrow(match, team, shot, path) {
 
 // Play the stone now sliding forward, swept or not, to where everything stops.
 function forecastSlide(match, sweeping, path) {
-  const world = { stones: [], grooves: match.grooves, delivered: null, sweeping };
+  const world = { stones: [], grooves: match.grooves, delivered: null, sweeping, brooms: { ...match.brooms } };
   for (const stone of match.stones) {
     if (!stone.inPlay) continue;
     const copy = copyStone(stone);

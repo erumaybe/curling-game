@@ -44,9 +44,9 @@ function addGroovePoint(field, groove, x, y, dirX, dirY, depth) {
 
 // The groove a moving stone is in, written into `contact`; returns false on clean ice.
 function findGrooveUnderStone(field, stone, dirX, dirY, contact) {
-  const center = grooveColumn(stone.x);
+  const lastColumn = grooveColumn(stone.x + 0.6);
   let bestScore = 0;
-  for (let column = center - 1; column <= center + 1; column++) {
+  for (let column = grooveColumn(stone.x - 0.6); column <= lastColumn; column++) {
     const points = field.columns[column];
     if (!points) continue;
     for (let i = 0; i < points.length; i++) {

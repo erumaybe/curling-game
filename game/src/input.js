@@ -10,6 +10,8 @@ const input = {
   dragMoved: false,
   keys: new Set(),
   aim: { x: 126, y: 0, curl: 1 },
+  aimTouched: false, // has the person moved the aim since the turn began?
+  maxReach: AIM.maxReach, // the heaviest weight of the player picked to throw
 };
 
 // Past the back line the aim runs up the hit weights, so the last few feet cover all of them.
@@ -27,8 +29,15 @@ function aimToShot(aim) {
 }
 
 function setAimPoint(x, y) {
-  input.aim.x = clamp(x, AIM.minReach, reachToAimX(AIM.maxReach));
+  input.aim.x = clamp(x, AIM.minReach, reachToAimX(input.maxReach));
   input.aim.y = clamp(y, -AIM.maxOffset, AIM.maxOffset);
+}
+
+// The aim point that gives a shot: the reverse of aimToShot.
+function aimAtShot(shot) {
+  const x = reachToAimX(shot.reach);
+  setAimPoint(x, Math.tan(shot.angle) * Math.min(x, SHEET.teeX));
+  input.aim.curl = shot.curl;
 }
 
 function pointInBox(x, y, box) {
@@ -43,7 +52,9 @@ function rinkPointAt(x, y) {
 
 function followDrag() {
   const point = rinkPointAt(input.mouseX, input.mouseY);
-  if (point && point.x > 20) setAimPoint(point.x, point.y);
+  if (!point || point.x <= 20) return;
+  setAimPoint(point.x, point.y);
+  input.aimTouched = true;
 }
 
 function attachInput(canvas, actions) {
@@ -98,8 +109,9 @@ function attachInput(canvas, actions) {
     input.keys.add(key);
     if (event.repeat) return;
     wakeSound();
-    if (key === 'q') input.aim.curl = -1;
-    if (key === 'e') input.aim.curl = 1;
+    if (key === 'q') actions.pickCurl(-1);
+    if (key === 'e') actions.pickCurl(1);
+    actions.pressKey(key);
     if (key === 'm') toggleMute();
     if (key === 'f') actions.toggleFast();
     if (key === 'Escape') input.dragging = false;
@@ -127,6 +139,7 @@ function moveAimWithKeys(dt) {
   const across = (input.keys.has('ArrowDown') ? 1 : 0) - (input.keys.has('ArrowUp') ? 1 : 0);
   const along = (input.keys.has('ArrowRight') ? 1 : 0) - (input.keys.has('ArrowLeft') ? 1 : 0);
   if (!across && !along) return;
+  input.aimTouched = true;
   setAimPoint(input.aim.x + along * dt * 5 * fine, input.aim.y + across * dt * 3 * fine);
 }
 

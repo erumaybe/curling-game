@@ -34,8 +34,13 @@ const PHYSICS = {
   fullSpeed: 36,
   restitution: 0.94,
   stopSpeed: 0.06,
-  sweepFriction: 0.88,
-  sweepCurl: 0.4,
+};
+
+// The brooms have a budget of feet for each end, and a foot swept late is worth more than an early one.
+const SWEEP = {
+  feetPerEnd: 260,
+  earlyWorth: 0.55, // share of the full effect on a stone at draw speed
+  lateWorth: 1.5, // share of the full effect just before the stone stops
 };
 
 const GROOVE = {
@@ -60,39 +65,66 @@ const GROOVE = {
 const AIM = {
   minReach: 100,
   drawReach: 134,
-  maxReach: 235,
+  maxReach: 240,
   maxOffset: 6.6,
 };
 
 // How far a named weight would carry on clean ice, in feet from the hack.
 const WEIGHTS = [
-  { name: 'Guard', reach: 112 },
-  { name: 'Draw', reach: 121 },
-  { name: 'Hack', reach: 134 },
-  { name: 'Board', reach: 148 },
-  { name: 'Control', reach: 168 },
-  { name: 'Normal', reach: 195 },
-  { name: 'Peel', reach: 220 },
+  { name: 'Short guard', reach: 109 },
+  { name: 'Guard', reach: 115 },
+  { name: 'Top of house', reach: 121 },
+  { name: 'Button', reach: 126 },
+  { name: 'Back of house', reach: 130 },
+  { name: 'Back line', reach: 134 },
+  { name: 'Takeout', reach: 155 },
+  { name: 'Hard takeout', reach: 185 },
+  { name: 'Peel', reach: 215 },
 ];
 
-const SKILL = {
-  yellow: { angleError: 0.0026, reachError: 1.9 },
-  red: { angleError: 0.0016, reachError: 1.2 },
+// What the stats buy. Each pair is the value at a stat of 60 and at a stat of 100.
+const ABILITY = {
+  angleError: [0.0078, 0.001], // ACC: radians of aim error
+  greenHalf: [0.035, 0.11], // ACC: half the green zone, as a share of the release meter
+  reachError: [6, 0.8], // WGT: feet long or short
+  power: [0.8, 1.16], // POW: how hard a struck stone is driven
+  maxReach: [170, 240], // POW: the heaviest weight a player can throw
+  broomCut: [0.06, 0.17], // SWP: share of friction the brooms take away
+  broomCurl: [0.65, 0.22], // SWP: share of curl left under the brooms
+  misread: [0.5, 0.03], // STR: how far the computer skip misjudges a shot, in points
+  lineBend: [1, 0], // STR: how wrong the drawn trajectory is
+  calmFrom: 95, // CLU: from here up, pressure costs nothing
+  nerves: 1.6, // CLU: extra error at full pressure for a stat 35 below that
+  tired: 0.35, // extra error for each stone past a player's usual two in an end
+  fireFocus: 0.8, // share of the usual error while on fire
 };
 
-const TEAM_NAMES = { red: 'Red', yellow: 'Yellow' };
-const TEAM_COLORS = {
-  red: { main: '#d5343b', dark: '#8d1a22', light: '#ff7f78' },
-  yellow: { main: '#f2b61f', dark: '#a8720a', light: '#ffe07a' },
-};
+// The person's release has no handicap; the computer rival's is a little rushed.
+const RIVAL_SLACK = 1.25;
+
+const RELEASE = { seconds: 1.3, centre: 0.7 };
+
+const HEAT = { full: 100, perfect: 50, good: 34 };
+
+// Filled in from the two teams when a match starts.
+const TEAM_NAMES = { red: '', yellow: '' };
+const TEAM_COLORS = { red: null, yellow: null };
 
 const VIEW = {
   width: 1280,
   height: 720,
-  rink: { x: 0, y: 96, w: 1070, h: 464, scale: 30.5 },
-  strip: { x: 15, y: 592, w: 1040, h: 108 },
-  panel: { x: 1070, y: 96, w: 210, h: 624 },
+  rink: { x: 0, y: 96, w: 1030, h: 484, scale: 25.5 },
+  strip: { x: 15, y: 606, w: 1000, h: 104 },
+  panel: { x: 1030, y: 96, w: 250, h: 624 },
 };
+
+// Where the ice itself starts and stops on screen at full zoom; the stands fill the rest of the view.
+const ICE_TOP = VIEW.rink.y + VIEW.rink.h / 2 - SHEET.halfWidth * VIEW.rink.scale;
+const ICE_BOTTOM = VIEW.rink.y + VIEW.rink.h / 2 + SHEET.halfWidth * VIEW.rink.scale;
+
+// Feet of stand shown past either end of the sheet, and the height of the boards in pixels.
+const END_ROOM = 2.4;
+const BOARD_HEIGHT = 16;
 
 function otherTeam(team) {
   return team === 'red' ? 'yellow' : 'red';
@@ -107,9 +139,15 @@ function reachToSpeed(reach) {
 }
 
 function nameWeight(reach) {
-  let name = 'Light';
-  for (const weight of WEIGHTS) if (reach >= weight.reach - 4) name = weight.name;
-  return name;
+  let nearest = WEIGHTS[0];
+  for (const weight of WEIGHTS) {
+    if (Math.abs(weight.reach - reach) < Math.abs(nearest.reach - reach)) nearest = weight;
+  }
+  return nearest.name;
+}
+
+function blend([low, high], share) {
+  return low + (high - low) * share;
 }
 
 function makeSeededRandom(seed) {

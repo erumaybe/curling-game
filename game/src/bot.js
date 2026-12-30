@@ -3,12 +3,19 @@
 
 const SWEEP_CALL_TICKS = 24;
 
+// A skip's call, thrown by the player it names with that player's own scatter.
+function throwCalledShot(match, call) {
+  const team = teamToThrow(match);
+  match.lastCall = call;
+  const intent = readIntent(match, team, call.strategy, call.shot, call.label);
+  const profile = throwProfile(match, team, call.thrower);
+  throwStone(match, releaseWithError(call.shot, profile, match.random, team === 'red' ? 1 : RIVAL_SLACK), call.thrower, intent);
+}
+
 // Throws one stone and lets it slide. `watch(match)` may return true to stop mid-slide.
 function botPlayStone(match, watch) {
-  const team = teamToThrow(match);
-  const call = planShotNow(match, team);
-  match.lastCall = call;
-  throwStone(match, releaseWithError(call.shot, team, match.random));
+  const { call } = planShotNow(match, teamToThrow(match), false);
+  throwCalledShot(match, call);
   let sweeping = false;
   for (let tick = 0; match.phase === 'slide'; tick++) {
     if (tick % SWEEP_CALL_TICKS === 0) sweeping = decideSweep(match, call);
@@ -28,8 +35,18 @@ function botPlayUntil(match, watch) {
   return false;
 }
 
-function botPlayFullMatch(seed) {
-  const match = createMatch(seed);
+// Plays on until a turn, before its throw, that `wanted(match)` accepts.
+function botPlayToTurn(match, wanted) {
+  while (match.phase !== 'final') {
+    if (match.phase === 'scoring') continueAfterEnd(match);
+    else if (wanted(match)) return true;
+    else botPlayStone(match, null);
+  }
+  return false;
+}
+
+function botPlayFullMatch(seed, homeId, awayId) {
+  const match = createMatch(seed, homeId, awayId);
   botPlayUntil(match, null);
   return match;
 }
