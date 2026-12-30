@@ -185,10 +185,12 @@ function drawFlag(c, team, x, y, w, h) {
 const SKINS = ['#f1cfae', '#e2b48c', '#c98f64', '#f5dcc4'];
 const HAIR = ['#3a2516', '#17130f', '#b5813f', '#7c3b1d', '#2a1c16'];
 
-// A player's portrait: cap and jacket in team colours, with a face of their own.
+// A player's portrait as a shaded bust in the figure style: lit on the left, shadowed on the
+// right, jacket in team colours, the Skip with a gold band on the cap.
 function drawPortrait(c, team, player, x, y, radius) {
   const kind = TEAMS.indexOf(team) * 4 + player;
   const { colors } = team;
+  const skin = SKINS[(kind * 5 + player) % SKINS.length];
   c.save();
   c.translate(x, y);
   c.scale(radius, radius);
@@ -201,14 +203,29 @@ function drawPortrait(c, team, player, x, y, radius) {
   c.fillStyle = HAIR[(kind * 3) % HAIR.length];
   const long = kind % 3 !== 0;
   c.fillRect(-0.5, -0.35, 1, long ? 0.95 : 0.5);
-  c.fillStyle = colors.main;
+  // Shoulders: a jacket lit on the left, shadowed on the right, like the figures on the ice.
+  const jacket = c.createLinearGradient(-0.86, 0, 0.86, 0);
+  jacket.addColorStop(0, colors.light);
+  jacket.addColorStop(0.45, colors.main);
+  jacket.addColorStop(1, colors.dark);
+  c.fillStyle = jacket;
   c.beginPath();
   c.ellipse(0, 1.02, 0.86, 0.5, 0, 0, Math.PI * 2);
   c.fill();
   shape(c, '#ffffff', [[-0.16, 0.5], [0.16, 0.5], [0, 0.8]]);
-  c.fillStyle = SKINS[(kind * 5 + player) % SKINS.length];
+  // Neck, then the face with a soft shadow on the side away from the light.
+  c.fillStyle = skin;
+  c.fillRect(-0.14, 0.42, 0.28, 0.3);
   c.beginPath();
   c.ellipse(0, 0.06, 0.42, 0.52, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.14)';
+  c.beginPath();
+  c.ellipse(0.12, 0.06, 0.32, 0.52, 0, -Math.PI / 2.2, Math.PI / 2.2);
+  c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  c.beginPath();
+  c.ellipse(-0.24, -0.02, 0.12, 0.2, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = colors.dark;
   c.beginPath();
@@ -216,6 +233,13 @@ function drawPortrait(c, team, player, x, y, radius) {
   c.fill();
   c.fillStyle = colors.light;
   c.fillRect(-0.55, -0.28, 1.1, 0.16);
+  if (player === 3) {
+    c.strokeStyle = '#ffd65c';
+    c.lineWidth = 0.07;
+    c.beginPath();
+    c.arc(0, -0.2, 0.52, Math.PI * 1.08, Math.PI * 1.92);
+    c.stroke();
+  }
   dot(c, colors.light, 0, -0.74, 0.13);
   dot(c, '#22272e', -0.16, 0.06, 0.055);
   dot(c, '#22272e', 0.16, 0.06, 0.055);

@@ -7,7 +7,7 @@
 A curling game where every stone carves a groove into the ice, and the grooves stay for the whole
 match. A stone that enters a groove follows its curve and keeps more of its speed.
 
-![A stone riding a groove into the house](screenshots/1-groove-ride.jpg)
+![A thrower mid-slide with the stone, sweepers ahead](screenshots/1-thrower-slide.jpg)
 
 ## How the ice works
 
@@ -42,6 +42,13 @@ Pick one of six invented teams and an opponent. You play on your own team's rink
 Each player has stats too, and they count as much as the team's. A third stone from the same player
 in one end is less accurate.
 
+## The players
+
+The thrower slides out of the hack with the stone and rises as it runs away; two sweepers run
+ahead of it, brooms in hand, and sweep harder when you hold the button. Every figure is drawn in
+team colours, shaded so it reads as a solid body with a shadow on the ice, and the Skip wears gold
+trim. A great throw gets a cheer from the thrower; a bad miss gets a slump.
+
 ## Calling a shot
 
 Before each throw, pick who throws and one of eight strategies: Draw, Guard, Takeout, Freeze, Raise,
@@ -55,7 +62,7 @@ on the green.
 
 ## The crowd
 
-![A carve lined up, one stone sacrificed to cut a channel](screenshots/2-carve-lineup.jpg)
+![A sweep in progress, and the stands on their feet](screenshots/3-sweep.jpg)
 
 The stands hold fans of both teams and some of neither, and they follow the play:
 

@@ -788,72 +788,24 @@ function drawSweepers(c, match) {
   const stone = match.delivered;
   if (match.phase !== 'slide' || !stone || !isMoving(stone) || stone.touched || stone.x < 8) return;
   const colors = TEAM_COLORS[stone.team];
+  const team = match.sides[stone.team].team;
   const at = rinkToScreen(stone.x, stone.y);
   const scale = VIEW.rink.scale;
+  const height = FIGURE_HEIGHT_FEET * scale;
   const beat = match.sweeping ? Math.sin(match.tick * 0.42) : 0;
   for (const side of [-1, 1]) {
     const lead = side < 0 ? 1.15 : 1.75;
+    const bob = match.sweeping ? 0 : Math.sin(match.tick * 0.09 + side) * 2;
     const bodyX = at.x + (lead + 0.7) * scale;
-    const bodyY = at.y + side * 2.05 * scale;
+    const bodyY = at.y + side * 2.05 * scale + bob;
     const headX = at.x + lead * scale;
     const headY = at.y + (match.sweeping ? beat * side * 0.45 : side * 1.1) * scale;
-    drawBroom(c, bodyX, bodyY, headX, headY, colors);
-    drawSweeperBody(c, bodyX, bodyY, side, colors, match.tick);
+    // The sweepers are two of the team's other players, brooms in hand.
+    const sweeper = (match.thrower + (side < 0 ? 1 : 2)) % 4;
+    const kind = TEAMS.indexOf(team) * 4 + sweeper;
+    drawCurlerFigure(c, bodyX, bodyY, height, { colors: team.colors, skin: SKINS[(kind * 5 + sweeper) % SKINS.length], pose: 'sweep', skip: sweeper === 3 });
+    drawFigureBroom(c, bodyX + 0.26 * height, bodyY - 0.52 * height, headX, headY, colors);
   }
-}
-
-function drawBroom(c, handX, handY, headX, headY, colors) {
-  c.lineCap = 'round';
-  c.strokeStyle = 'rgba(16,42,62,0.25)';
-  c.lineWidth = 5;
-  c.beginPath();
-  c.moveTo(handX + 5, handY + 7);
-  c.lineTo(headX + 3, headY + 4);
-  c.stroke();
-  c.strokeStyle = '#2a2f36';
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(handX, handY);
-  c.lineTo(headX, headY);
-  c.stroke();
-  c.fillStyle = colors.main;
-  roundedBox(c, headX - 6, headY - 13, 12, 26, 4);
-  c.fill();
-  c.strokeStyle = '#1b2026';
-  c.lineWidth = 1.5;
-  c.stroke();
-}
-
-function drawSweeperBody(c, x, y, side, colors, tick) {
-  const stride = Math.sin(tick * 0.09 + side) * 5;
-  c.save();
-  c.translate(x, y);
-  c.fillStyle = 'rgba(16,42,62,0.25)';
-  c.beginPath();
-  c.ellipse(5, 8, 17, 21, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = '#22272e';
-  c.beginPath();
-  c.ellipse(-6 + stride, side * 7, 9, 5, 0, 0, Math.PI * 2);
-  c.ellipse(6 - stride, side * 13, 9, 5, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = colors.dark;
-  c.beginPath();
-  c.ellipse(0, 0, 13, 19, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = colors.main;
-  c.beginPath();
-  c.ellipse(-1, -1, 10, 16, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = '#f4f1e8';
-  c.beginPath();
-  c.arc(0, 0, 8.5, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = colors.dark;
-  c.beginPath();
-  c.arc(0, 0, 3, 0, Math.PI * 2);
-  c.fill();
-  c.restore();
 }
 
 // ---- aiming ----
@@ -1026,6 +978,7 @@ function drawRink(c, match, sweepLines) {
   }
   drawImpacts(c, match);
   drawSweepers(c, match);
+  drawThrowerFigure(c, match);
   drawChips(c);
   const seatsFrom = (camera.x - SHEET.startX) * rink.scale;
   drawNearSeats(c, rink.x - seatsFrom, rink.y + rink.h / 2, seatsFrom - 20, seatsFrom + rink.w / zoom + 20, rink.h / 2 / zoom + 14);

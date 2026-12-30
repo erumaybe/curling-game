@@ -22,6 +22,14 @@ function isGrooveRideMoment(match) {
   return centred && bend > 0.06;
 }
 
+// The thrower mid-slide with the stone, sweepers ahead, channels already cut into the ice.
+function isSlideMoment(match) {
+  const stone = match.delivered;
+  if (match.phase !== 'slide' || !stone || !isMoving(stone)) return false;
+  if (match.end < 2 || stone.x < 9 || stone.x > 17 || stonesInPlay(match) < 4) return false;
+  return match.grooves.grooves.length >= 3;
+}
+
 // Just after a thrown stone has driven an opponent's stone out of the house.
 function isTakeoutMoment(match) {
   const shooter = match.delivered;
@@ -63,6 +71,7 @@ const SHOT_MOMENTS = {
   groove: isGrooveRideMoment,
   takeout: isTakeoutMoment,
   sweep: isSweepingMoment,
+  slide: isSlideMoment,
   call: isCallMoment, // between throws
   carve: isCarveMoment, // between throws
   teams: null,

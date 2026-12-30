@@ -10,6 +10,7 @@ function createMatch(seed, homeId, awayId) {
     thrower: 0,
     intent: null,
     lastThrow: null,
+    throwerStop: null, // where the thrower stopped sliding, { x, y } in sheet feet
     reel: [],
     random: makeSeededRandom(seed),
     grooves: createGrooveField(),
@@ -84,6 +85,7 @@ function throwStone(match, shot, thrower = classicThrower(match), intent = null)
   match.stones = match.stones.filter((s) => s.inPlay);
   match.delivered = launchStone(team, shot);
   match.delivered.onFire = isOnFire(side);
+  match.throwerStop = null;
   if (intent && intent.strategy === 'carve') match.delivered.carveDeep = true;
   match.stones.push(match.delivered);
   match.reel.push({
@@ -129,6 +131,8 @@ function stepMatch(match, wantsSweep) {
   const wasRiding = match.delivered ? match.delivered.rideId : 0;
   stepStones(match, TICK, true);
   const stone = match.delivered;
+  // The thrower slides with the stone out of the hack and stops about fifteen feet out.
+  if (stone && !match.throwerStop && stone.x >= 17) match.throwerStop = { x: 15, y: stone.y };
   // The moment a stone catches a groove: one event for the callout and the crowd, not a hit.
   if (stone && stone.rideId && !wasRiding && !stone.touched) {
     match.events.push({ type: 'ride', groove: stone.rideId, x: stone.x, y: stone.y });

@@ -20,7 +20,7 @@ function searchOneSeed(seed, home, away) {
     if (match.delivered && isCallMoment(match)) note('call');
     if (match.end >= 2) crowd = Math.max(crowd, stonesInPlay(match));
     botPlayStone(match, () => {
-      for (const name of ['groove', 'takeout', 'sweep']) if (!seen.has(name) && SHOT_MOMENTS[name](match)) note(name);
+      for (const name of ['groove', 'takeout', 'sweep', 'slide']) if (!seen.has(name) && SHOT_MOMENTS[name](match)) note(name);
       return false;
     });
   }

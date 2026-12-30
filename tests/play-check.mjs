@@ -89,6 +89,8 @@ async function checkControls() {
   await page.key(' ', 'Space', false);
   await sleep(100);
   check('letting go stops the brooms', await page.read('!game.match.sweeping'));
+  await page.waitFor('game.match.delivered.x > 17');
+  check('the thrower slides out with the stone and stops', await page.read('game.match.throwerStop !== null && game.match.throwerStop.x === 15'));
   check('the skip calls the weight', await page.read('game.words !== null'), await page.read("game.words ? game.words.text : ''"));
   await page.waitFor("game.match.phase === 'aim' && game.settle > 0");
   await sleep(60);
